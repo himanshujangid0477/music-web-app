@@ -22,6 +22,8 @@ export default function Library() {
         <div className="relative w-full md:w-72">
           <Search size={16} className="absolute left-3 top-3 text-gray-400" />
           <input
+            suppressHydrationWarning
+            autoComplete="off"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search titles, artists..."
@@ -35,6 +37,8 @@ export default function Library() {
         <h2 className="font-semibold text-lg">Create New Playlist</h2>
         <div className="flex gap-2">
           <input
+            suppressHydrationWarning
+            autoComplete="off"
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Playlist name..."
@@ -80,6 +84,8 @@ export default function Library() {
                 <div className="flex justify-between items-center mb-2">
                   {editName === pName ? (
                     <input
+                      suppressHydrationWarning
+                      autoComplete="off"
                       value={newNameVal}
                       onChange={(e) => setNewNameVal(e.target.value)}
                       onBlur={() => { renamePlaylist(pName, newNameVal); setEditName(null); }}

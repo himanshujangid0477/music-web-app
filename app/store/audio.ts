@@ -11,6 +11,7 @@ type AudioState = {
   shuffle: boolean;
   playlists: Record<string, Track[]>;
   isExpanded: boolean;
+  themeColor: string;
   setTrack: (t: Track | null) => void;
   playPause: () => void;
   next: () => void;
@@ -21,6 +22,7 @@ type AudioState = {
   renamePlaylist: (oldName: string, newName: string) => void;
   deletePlaylist: (name: string) => void;
   toggleExpanded: () => void;
+  setThemeColor: (color: string) => void;
 };
 
 export const useAudioStore = create<AudioState>()(
@@ -34,6 +36,7 @@ export const useAudioStore = create<AudioState>()(
       shuffle: false,
       playlists: {},
       isExpanded: false,
+      themeColor: "#3b82f6",
       setTrack: (t) => set({ currentTrack: t, isPlaying: !!t }),
       playPause: () => set((s) => ({ isPlaying: !s.isPlaying })),
       next: () => {
@@ -69,6 +72,7 @@ export const useAudioStore = create<AudioState>()(
           return { playlists: updated };
         }),
       toggleExpanded: () => set((s) => ({ isExpanded: !s.isExpanded })),
+      setThemeColor: (color) => set({ themeColor: color }),
     }),
     { name: "music-app-storage", storage: createJSONStorage(() => localStorage) }
   )
