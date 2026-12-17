@@ -1,115 +1,189 @@
 "use client";
-import { useState } from "react";
+
+import { useState, useMemo } from "react";
+import { Search, Plus } from "lucide-react";
+import { TRACKS, ALBUMS, ARTISTS, PODCASTS } from "../data/tracks";
 import { useAudioStore } from "../store/audio";
-import { tracks } from "../data/tracks";
-import { Trash2, Edit2, Search, Plus } from "lucide-react";
+import { TrackCard } from "../components/TrackCard";
+import Link from "next/link";
 
-export default function Library() {
-  const { playlists, createPlaylist, renamePlaylist, deletePlaylist, setTrack, addToQueue } = useAudioStore();
-  const [name, setName] = useState("");
-  const [search, setSearch] = useState("");
-  const [editName, setEditName] = useState<string | null>(null);
-  const [newNameVal, setNewNameVal] = useState("");
+type FilterTab = "all" | "music" | "podcast" | "albums" | "artists" | "playlists";
 
-  const filteredTracks = tracks.filter(
-    (t) => t.title.toLowerCase().includes(search.toLowerCase()) || t.artist.toLowerCase().includes(search.toLowerCase())
+export default function LibraryPage() {
+  const [query, setQuery] = useState("");
+  const [tab, setTab] = useState<FilterTab>("all");
+  const { playlists, createPlaylist } = useAudioStore();
+
+  const q = query.toLowerCase().trim();
+
+  const filteredTracks = useMemo(
+    () =>
+      TRACKS.filter(
+        (t) =>
+          (tab === "all" || tab === t.type) &&
+          (t.title.toLowerCase().includes(q) ||
+            t.artist.toLowerCase().includes(q) ||
+            t.tags.some((tag) => tag.includes(q)))
+      ),
+    [q, tab]
   );
 
+  const filteredAlbums = useMemo(
+    () => ALBUMS.filter((a) => a.title.toLowerCase().includes(q) || a.artist.toLowerCase().includes(q)),
+    [q]
+  );
+
+  const filteredArtists = useMemo(
+    () => ARTISTS.filter((a) => a.name.toLowerCase().includes(q) || a.genre.toLowerCase().includes(q)),
+    [q]
+  );
+
+  const filteredPodcasts = useMemo(
+    () => PODCASTS.filter((p) => p.title.toLowerCase().includes(q) || p.host.toLowerCase().includes(q)),
+    [q]
+  );
+
+  const tabs: { id: FilterTab; label: string }[] = [
+    { id: "all", label: "All" },
+    { id: "music", label: "Songs" },
+    { id: "podcast", label: "Episodes" },
+    { id: "albums", label: "Albums" },
+    { id: "artists", label: "Artists" },
+    { id: "playlists", label: "Playlists" },
+  ];
+
   return (
-    <div className="p-6 pb-28 space-y-8 text-white min-h-screen">
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <h1 className="text-3xl font-bold">Library & Search</h1>
-        <div className="relative w-full md:w-72">
-          <Search size={16} className="absolute left-3 top-3 text-gray-400" />
+    <div className="max-w-7xl mx-auto space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <h1 className="text-3xl font-bold">Library</h1>
+
+        <div className="relative w-full sm:w-80">
+          <Search className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
-            suppressHydrationWarning
-            autoComplete="off"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search titles, artists..."
-            className="w-full pl-9 pr-3 py-2 rounded-lg bg-zinc-900 border border-white/10 text-sm focus:outline-none focus:border-blue-500"
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Instant search tracks, artists, tags..."
+            className="w-full bg-zinc-900 border border-white/10 rounded-full pl-10 pr-4 py-2 text-sm focus:outline-none focus:border-white/30"
           />
         </div>
       </div>
 
-      {/* Playlist Creation */}
-      <section className="bg-zinc-900/50 p-4 rounded-xl border border-white/10 space-y-4">
-        <h2 className="font-semibold text-lg">Create New Playlist</h2>
-        <div className="flex gap-2">
-          <input
-            suppressHydrationWarning
-            autoComplete="off"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Playlist name..."
-            className="px-3 py-2 rounded-lg bg-black border border-white/10 text-sm flex-1"
-          />
+      <div className="flex flex-wrap gap-2">
+        {tabs.map((item) => (
           <button
-            onClick={() => { if (name) { createPlaylist(name); setName(""); } }}
-            className="px-4 py-2 bg-blue-600 rounded-lg text-sm font-medium hover:bg-blue-500 flex items-center gap-1"
+            key={item.id}
+            onClick={() => setTab(item.id)}
+            className={`px-4 py-1.5 rounded-full text-xs font-semibold transition ${
+              tab === item.id ? "text-zinc-950" : "bg-white/5 text-zinc-300 hover:bg-white/10"
+            }`}
+            style={tab === item.id ? { backgroundColor: "var(--theme-accent)" } : undefined}
           >
-            <Plus size={16} /> Create
+            {item.label}
           </button>
-        </div>
-      </section>
+        ))}
+      </div>
 
-      {/* Search Results / Tracks */}
-      <section className="space-y-4">
-        <h2 className="font-semibold text-lg">Tracks</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {filteredTracks.map((t) => (
-            <div key={t.id} className="p-3 bg-zinc-900 rounded-lg border border-white/10 flex items-center justify-between">
-              <div className="flex items-center gap-3 cursor-pointer" onClick={() => setTrack(t)}>
-                <img src={t.cover} className="w-10 h-10 rounded object-cover" alt="" />
-                <div>
-                  <div className="font-medium text-sm">{t.title}</div>
-                  <div className="text-xs text-gray-400">{t.artist}</div>
-                </div>
-              </div>
-              <button onClick={() => addToQueue(t)} className="text-xs bg-white/10 px-2.5 py-1.5 rounded hover:bg-white/20">
-                + Queue
-              </button>
-            </div>
-          ))}
-        </div>
-      </section>
+      {(tab === "all" || tab === "music" || tab === "podcast") && (
+        <section className="space-y-3">
+          <h2 className="text-lg font-bold">
+            {tab === "podcast" ? "Podcast Episodes" : "Tracks"} ({filteredTracks.length})
+          </h2>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+            {filteredTracks.map((track) => (
+              <TrackCard key={track.id} track={track} queueContext={filteredTracks} />
+            ))}
+          </div>
+        </section>
+      )}
 
-      {/* User Playlists with Rename/Delete */}
-      <section className="space-y-4">
-        <h2 className="font-semibold text-lg">Your Playlists</h2>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {Object.entries(playlists).map(([pName, pTracks]) => (
-            <div key={pName} className="p-4 bg-zinc-900 rounded-xl border border-white/10 flex flex-col justify-between">
-              <div>
-                <div className="flex justify-between items-center mb-2">
-                  {editName === pName ? (
-                    <input
-                      suppressHydrationWarning
-                      autoComplete="off"
-                      value={newNameVal}
-                      onChange={(e) => setNewNameVal(e.target.value)}
-                      onBlur={() => { renamePlaylist(pName, newNameVal); setEditName(null); }}
-                      className="bg-black text-sm px-2 py-1 rounded border border-blue-500"
-                      autoFocus
-                    />
-                  ) : (
-                    <h3 className="font-bold text-base">{pName}</h3>
-                  )}
-                  <div className="flex items-center gap-1">
-                    <button onClick={() => { setEditName(pName); setNewNameVal(pName); }} className="p-1 text-gray-400 hover:text-white">
-                      <Edit2 size={14} />
-                    </button>
-                    <button onClick={() => deletePlaylist(pName)} className="p-1 text-red-400 hover:text-red-300">
-                      <Trash2 size={14} />
-                    </button>
-                  </div>
+      {(tab === "all" || tab === "albums") && (
+        <section className="space-y-3">
+          <h2 className="text-lg font-bold">Albums</h2>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+            {filteredAlbums.map((alb) => (
+              <Link
+                key={alb.id}
+                href={`/album/${alb.id}`}
+                className="bg-zinc-900/70 hover:bg-zinc-900 border border-white/5 rounded-2xl p-3.5 transition space-y-2"
+              >
+                <img src={alb.cover} alt={alb.title} className="aspect-square rounded-xl object-cover w-full" />
+                <p className="font-semibold text-sm truncate">{alb.title}</p>
+                <p className="text-xs text-zinc-400 truncate">
+                  {alb.artist} • {alb.year}
+                </p>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {(tab === "all" || tab === "artists") && (
+        <section className="space-y-3">
+          <h2 className="text-lg font-bold">Artists</h2>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+            {filteredArtists.map((art) => (
+              <Link
+                key={art.id}
+                href={`/artist/${art.id}`}
+                className="bg-zinc-900/70 hover:bg-zinc-900 border border-white/5 rounded-2xl p-4 text-center transition space-y-2"
+              >
+                <img src={art.avatar} alt={art.name} className="w-24 h-24 rounded-full object-cover mx-auto" />
+                <p className="font-semibold text-sm">{art.name}</p>
+                <p className="text-xs text-zinc-400">{art.genre}</p>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {(tab === "all" || tab === "podcast") && (
+        <section className="space-y-3">
+          <h2 className="text-lg font-bold">Shows & Podcasts</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {filteredPodcasts.map((pod) => (
+              <Link
+                key={pod.id}
+                href={`/podcast/${pod.id}`}
+                className="flex items-center gap-3 p-3.5 rounded-2xl bg-zinc-900/70 hover:bg-zinc-900 border border-white/5"
+              >
+                <img src={pod.cover} alt={pod.title} className="w-16 h-16 rounded-xl object-cover" />
+                <div className="min-w-0">
+                  <p className="font-semibold text-sm truncate">{pod.title}</p>
+                  <p className="text-xs text-zinc-400 truncate">{pod.host}</p>
                 </div>
-                <p className="text-xs text-gray-400 mb-3">{pTracks.length} tracks</p>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {(tab === "all" || tab === "playlists") && (
+        <section className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-bold">Your Playlists ({playlists.length})</h2>
+            <button
+              onClick={() => createPlaylist(`Playlist #${playlists.length + 1}`)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-zinc-950"
+              style={{ backgroundColor: "var(--theme-accent)" }}
+            >
+              <Plus className="w-3.5 h-3.5" /> New Playlist
+            </button>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+            {playlists.map((pl) => (
+              <Link
+                key={pl.id}
+                href={`/playlist/${pl.id}`}
+                className="p-4 rounded-2xl bg-zinc-900/70 hover:bg-zinc-900 border border-white/10 space-y-1"
+              >
+                <p className="font-semibold truncate">{pl.name}</p>
+                <p className="text-xs text-zinc-400">{pl.trackIds.length} tracks</p>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

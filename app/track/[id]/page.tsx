@@ -1,145 +1,67 @@
 "use client";
+
 import { useParams } from "next/navigation";
-import { useEffect, useRef, useState, Suspense } from "react";
+import { TRACKS } from "../../data/tracks";
 import { useAudioStore } from "../../store/audio";
-import { tracks } from "../../data/tracks";
-import { Pause, Play, Volume2, VolumeOff, Palette } from "lucide-react";
+import { Play, Pause, ListPlus } from "lucide-react";
+import { SyncedLyrics } from "../../components/SyncedLyrics";
+import Link from "next/link";
 
-function TrackContent() {
-  const { id } = useParams();
-  const track = tracks.find((t) => t.id === id);
-  const { isPlaying, volume, playPause, setTrack, setThemeColor } = useAudioStore();
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [lyricIndex, setLyricIndex] = useState(0);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-
-  useEffect(() => {
-    if (!track) return;
-    setTrack(track);
-
-    const audio = new Audio(track.audio);
-    audioRef.current = audio;
-    audio.volume = volume;
-
-    // Safely attempt play and handle promise rejection [3]
-    const playPromise = audio.play();
-    if (playPromise !== undefined) {
-      playPromise.catch((err) => {
-        if (err.name !== "AbortError") {
-          console.error("Audio play error:", err);
-        }
-      });
-    }
-
-    // Audio Visualizer
-    let animationFrameId: number;
-    let ctx: AudioContext | null = null;
-    try {
-      ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
-      const src = ctx.createMediaElementSource(audio);
-      const analyser = ctx.createAnalyser();
-      src.connect(analyser);
-      analyser.connect(ctx.destination);
-      const canvas = canvasRef.current;
-
-      if (canvas) {
-        const c = canvas.getContext("2d")!;
-        const data = new Uint8Array(analyser.frequencyBinCount);
-        const draw = () => {
-          animationFrameId = requestAnimationFrame(draw);
-          analyser.getByteFrequencyData(data);
-          c.clearRect(0, 0, canvas.width, canvas.height);
-          const barW = (canvas.width / data.length) * 2.5;
-          let x = 0;
-          for (let i = 0; i < data.length; i++) {
-            const h = data[i];
-            c.fillStyle = `rgb(${h},100,200)`;
-            c.fillRect(x, canvas.height - h / 2, barW, h);
-            x += barW + 1;
-          }
-        };
-        draw();
-      }
-    } catch (e) {
-      // Ignore audio context re-binding errors
-    }
-
-    // Time-synced lyrics interval
-    const interval = setInterval(() => {
-      if (!audioRef.current) return;
-      const time = audioRef.current.currentTime;
-      const idx = track.lyrics.findLastIndex((l) => l.time <= time);
-      if (idx !== -1 && idx !== lyricIndex) setLyricIndex(idx);
-      setThemeColor("#3b82f6");
-    }, 500);
-
-    return () => {
-      clearInterval(interval);
-      if (animationFrameId) cancelAnimationFrame(animationFrameId);
-      if (audioRef.current) {
-        audioRef.current.pause();
-        audioRef.current = null;
-      }
-      if (ctx && ctx.state !== "closed") {
-        ctx.close();
-      }
-    };
-  }, [track, setTrack, setThemeColor]);
-
-  // Sync play/pause state from global store safely
-  useEffect(() => {
-    if (!audioRef.current) return;
-    if (isPlaying) {
-      const p = audioRef.current.play();
-      if (p !== undefined) p.catch(() => {});
-    } else {
-      audioRef.current.pause();
-    }
-  }, [isPlaying]);
-
-  if (!track) return <div className="p-10 text-white">Track not found</div>;
+export default function TrackDetailPage() {
+  const { id } = useParams<{ id: string }>();
+  const track = TRACKS.find((t) => t.id === id) || TRACKS[0];
+  const { currentTrack, isPlaying, playTrack, togglePlay, addToQueue } = useAudioStore();
+  const isCurrent = currentTrack?.id === track.id;
 
   return (
-    <div className="p-6 pb-28 min-h-screen flex flex-col items-center justify-center gap-6 text-white">
-      <img src={track.cover} className="w-64 h-64 rounded-2xl shadow-2xl" alt="" />
-      <h1 className="text-4xl font-bold">{track.title}</h1>
-      <p className="text-xl text-gray-300">{track.artist} • {track.album}</p>
-
-      <canvas ref={canvasRef} className="w-full max-w-md h-32 bg-black/50 rounded-lg border border-white/10" />
-
-      <div className="bg-white/10 p-4 rounded-xl w-full max-w-md">
-        <h3 className="font-semibold mb-2">Lyrics</h3>
-        <div className="space-y-2">
-          {track.lyrics.map((l, i) => (
-            <div
-              key={i}
-              className={`text-sm transition-colors ${i === lyricIndex ? "text-blue-400 font-medium" : "text-gray-300"}`}
+    <div className="max-w-5xl mx-auto space-y-8">
+      <div className="flex flex-col sm:flex-row gap-6 items-center sm:items-end">
+        <img src={track.cover} alt={track.title} className="w-52 h-52 rounded-2xl object-cover shadow-2xl" />
+        <div className="space-y-3 text-center sm:text-left">
+          <span className="text-xs uppercase tracking-widest text-zinc-400">{track.type}</span>
+          <h1 className="text-3xl sm:text-4xl font-bold">{track.title}</h1>
+          <div className="text-sm text-zinc-300 space-x-2">
+            <Link href={`/artist/${track.artistId}`} className="hover:underline font-medium">
+              {track.artist}
+            </Link>
+            <span>•</span>
+            <Link href={`/album/${track.albumId}`} className="text-zinc-400 hover:underline">
+              {track.album}
+            </Link>
+          </div>
+          <div className="flex items-center justify-center sm:justify-start gap-3 pt-2">
+            <button
+              onClick={() => (isCurrent ? togglePlay() : playTrack(track))}
+              className="flex items-center gap-2 px-6 py-2.5 rounded-full font-semibold text-zinc-950"
+              style={{ backgroundColor: "var(--theme-accent)" }}
             >
-              {l.text}
-            </div>
-          ))}
+              {isCurrent && isPlaying ? <Pause className="w-4 h-4 fill-current" /> : <Play className="w-4 h-4 fill-current" />}
+              <span>{isCurrent && isPlaying ? "Pause" : "Play"}</span>
+            </button>
+            <button
+              onClick={() => addToQueue(track)}
+              className="flex items-center gap-2 px-4 py-2.5 rounded-full bg-white/10 hover:bg-white/15 text-sm"
+            >
+              <ListPlus className="w-4 h-4" /> Add to Queue
+            </button>
+          </div>
         </div>
       </div>
 
-      <div className="flex items-center gap-4">
-        <button onClick={playPause} className="p-4 bg-white text-black rounded-full hover:scale-105 transition">
-          {isPlaying ? <Pause size={24} /> : <Play size={24} />}
-        </button>
-        <button className="p-2 hover:bg-white/10 rounded-full">
-          {volume > 0 ? <Volume2 size={20} /> : <VolumeOff size={20} />}
-        </button>
-        <button className="p-2 hover:bg-white/10 rounded-full">
-          <Palette size={20} />
-        </button>
+      {track.description && <p className="text-zinc-300 text-sm">{track.description}</p>}
+
+      <div className="space-y-2">
+        <h2 className="text-lg font-bold">Lyrics / Transcript</h2>
+        {isCurrent ? (
+          <SyncedLyrics />
+        ) : (
+          <div className="p-5 rounded-2xl bg-zinc-900/70 border border-white/10 space-y-2 text-sm text-zinc-300">
+            {track.lyrics.map((l, i) => (
+              <p key={i}>{l.text}</p>
+            ))}
+          </div>
+        )}
       </div>
     </div>
-  );
-}
-
-export default function TrackPage() {
-  return (
-    <Suspense fallback={<div className="p-10 text-white">Loading track...</div>}>
-      <TrackContent />
-    </Suspense>
   );
 }
